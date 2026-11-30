@@ -3584,7 +3584,7 @@ def main():
                         importlib.reload(helper)
                     if getattr(helper,'OVERVIEW_REPAIR_VERSION',0)<2:
                         raise RuntimeError('Overview repair files are incomplete. Copy all supplied Python files and reboot the app.')
-            from cloud_refresh_ui import sync_if_enabled,admin_panel
+            from cloud_refresh_ui import sync_if_enabled
             sync_if_enabled(db)
             metadata,batch,snapshot,cat,prem=cached_navigation_data(str(db),signature(db))
             store=Store.__new__(Store);store.__dict__.update(metadata)
@@ -3596,7 +3596,6 @@ def main():
             elif page=='Price Analysis & Prediction':analysis(store,cat,prem,root,batch,today)
             elif page=='Basket Comparison':
                 with st.container(key='basket_modern'):price_comparison(store,cat,prem,root,today)
-            admin_panel()
             st.markdown('<div class="app-footer">AgroVista · PriceCatcher reported prices · Predictions are estimates · '+today.strftime('%d %b %Y')+' (Malaysia)</div>',unsafe_allow_html=True)
         except (duckdb.Error,FileNotFoundError,RuntimeError,OSError) as error:
             st.error(str(error))
