@@ -365,7 +365,13 @@ hr{border-color:var(--av-line)}
 .basket-premise-summary .prediction-rank-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .basket-forecast-title{margin:0;font-size:1rem;line-height:1.25;color:var(--av-ink)}
 .basket-price-gap{color:#75511c;background:#fff3df;border-radius:5px;padding:1px 5px;font-size:.74rem}
-.basket-district-list{height:238px;overflow:auto;scrollbar-gutter:stable;scrollbar-color:#80a896 #eef5f0;
+.basket-district-legend{display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+    min-height:22px;padding:0 8px 5px;color:var(--av-muted);font-size:.76rem}
+.basket-district-legend span{display:inline-flex;align-items:center;gap:6px}
+.basket-district-legend i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.basket-district-legend .lowest{background:var(--av-green)}
+.basket-district-legend .highest{background:#9d661c}
+.basket-district-list{height:211px;overflow:auto;scrollbar-gutter:stable;scrollbar-color:#80a896 #eef5f0;
     list-style:none;margin:0;padding:0 4px 0 0}
 .basket-district-list:focus-visible,.st-key-basket_item_plot:focus-visible{outline:2px solid var(--av-green);outline-offset:2px}
 .basket-district-row{display:grid;grid-template-columns:minmax(75px,1.1fr) minmax(24px,.8fr) auto;
@@ -2917,8 +2923,14 @@ def basket_district_ranges(complete, state, focus_district):
                     f'<span class="prediction-rank-place" title="{esc(entry.district)}">{esc(entry.district)}</span>'
                     f'<span class="basket-district-track" aria-hidden="true"><i{same} style="left:{start:.3f}%;width:{width:.3f}%"></i></span>'
                     f'<span class="basket-district-prices">{prices}</span></li>')
-    st.html(f'<ul class="basket-district-list" role="list" tabindex="0" aria-label="Basket price range by district" '
-            f'data-scroll-target="{esc(focus_district or "")}">{"".join(rows)}</ul>')
+    st.html(
+        '<div class="basket-district-legend" aria-label="Price range legend">'
+        '<span><i class="lowest"></i>Lowest basket total</span>'
+        '<span><i class="highest"></i>Highest basket total</span>'
+        '</div>'
+        f'<ul class="basket-district-list" role="list" tabindex="0" aria-label="Basket price range by district" '
+        f'data-scroll-target="{esc(focus_district or "")}">{"".join(rows)}</ul>'
+    )
 
 
 def scroll_to_rankings(targets):
