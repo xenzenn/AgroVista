@@ -2426,14 +2426,14 @@ def market_watch(store, root, state, code, item, unit, today):
 
                 week = pd.Timestamp(st.session_state[selector])
                 change = price_changes.loc[week]
-                last = rainfall.index[-1]+pd.Timedelta(days=6)
                 summary, plot = st.columns([1, 2.35])
                 with summary:
                     st.html(insight(f'{rainfall.loc[week]:.1f} mm of rain', f'{week:%d %b}–{week+pd.Timedelta(days=6):%d %b %Y}',
-                            f'Rainfall through {last:%d %b %Y} · Open-Meteo',
+                            'Weekly rainfall total',
                             [('Following-week price change', f'{change:+.2f} RM per {unit}' if pd.notna(change)
                               else 'No comparable prices'),
-                             ('Price days in the two weeks', f'{day_counts.loc[week]} / {next_counts.loc[week]}')]))
+                             ('Selected-week price days', f'{day_counts.loc[week]} / 7 days'),
+                             ('Following-week price days', f'{next_counts.loc[week]} / 7 days')]))
                     if len(options)>1:
                         st.selectbox('Rain week starting', options=options, key=selector,
                                      format_func=lambda value: pd.Timestamp(value).strftime('%d %b %Y'))
