@@ -2426,6 +2426,8 @@ def market_watch(store, root, state, code, item, unit, today):
 
                 week = pd.Timestamp(st.session_state[selector])
                 change = price_changes.loc[week]
+                # Required to set the chart's x-axis endpoint; not shown as a summary label.
+                last = rainfall.index[-1] + pd.Timedelta(days=6)
                 summary, plot = st.columns([1, 2.35])
                 with summary:
                     st.html(insight(f'{rainfall.loc[week]:.1f} mm of rain', f'{week:%d %b}–{week+pd.Timedelta(days=6):%d %b %Y}',
