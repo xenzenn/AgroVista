@@ -2783,7 +2783,7 @@ def item_analysis(store,cat,prem,root,batch,today):
         trend,position = st.columns([2,1],gap='small')
         with trend,st.container(border=True,key='prediction_trend_panel'):
             window = f'{datefmt(f.forecast_date.min())}–{datefmt(f.forecast_date.max())}' if not f.empty else 'No saved prediction'
-            overview_panel('Price history & 7-day prediction', f'RM per {unit} · Prediction {window}' if not f.empty else f'RM per {unit} · {window}')
+            overview_panel('7-day prediction', f'RM per {unit} · Prediction {window}' if not f.empty else f'RM per {unit} · {window}')
             daily_cards(f,today,rec if live else {'best':lowest_day})
             fig = history_figure(h,unit)
             if not h.empty:
