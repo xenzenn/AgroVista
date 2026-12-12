@@ -1,3 +1,5 @@
+<img width="2135" height="737" alt="a52fdeea-f640-4d00-b9fe-e32cf7f4d58f" src="https://github.com/user-attachments/assets/d516e4b5-6413-4cde-bc28-751af1d6f58e" />
+
 # 🌱 AgroVista
 ### Agro-Food Commodity Price Visualisation and Prediction Dashboard
 
@@ -163,7 +165,7 @@ GitHub is used for source code management and automated data-update workflows th
 
 Explore the AgroVista interactive dashboard through the link below:
 
-🚀 Launch AgroVista Dashboard : agrovistaa.streamlit.app
+🚀 [**Launch AgroVista Dashboard**](https://agrovistaa.streamlit.app)
 
 AgroVista is deployed as a web-based application using Streamlit, allowing users to explore agro-food commodity prices, seven-day predictions and grocery basket comparisons through an interactive interface.
 
