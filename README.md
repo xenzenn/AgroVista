@@ -131,16 +131,15 @@ Three regression models are implemented and evaluated for agro-food commodity pr
 The dashboard consists of four main pages.
 
 ### Home Page
-<!-- Add Home Page screenshot here -->
-
+<img width="1913" height="947" alt="Screenshot 2026-12-12 181045" src="https://github.com/user-attachments/assets/88fc7f43-32b1-433d-8d3f-44213b1b3007" />
 ### Market Overview
-<!-- Add Market Overview screenshot here -->
+<img width="1620" height="838" alt="Screenshot 2026-12-12 181109" src="https://github.com/user-attachments/assets/57a0a4f2-95e5-4c2a-9bbe-0825edba6a09" />
 
 ### Price Analysis & Forecast
-<!-- Add Price Analysis & Forecast screenshot here -->
+<img width="1639" height="908" alt="Screenshot 2026-12-12 181126" src="https://github.com/user-attachments/assets/a49675ee-8098-4b0d-9f3a-c2fd38224725" />
 
 ### Basket Comparison
-<!-- Add Basket Comparison screenshot here -->
+<img width="887" height="753" alt="Screenshot 2026-12-12 181407" src="https://github.com/user-attachments/assets/ce327971-f30d-46f6-b8d4-4b5220d22ac4" />
 
 ## 📈 Project Evaluation
 
@@ -160,11 +159,13 @@ The dashboard is deployed through Streamlit Community Cloud.
 
 GitHub is used for source code management and automated data-update workflows through GitHub Actions.
 
-## 💻 Installation & Setup
+## 🌐 Live Dashboard
 
-Local installation instructions and dependency configuration are documented in the project repository.
+Explore the AgroVista interactive dashboard through the link below:
 
-<!-- Add verified installation commands and application entry point here. -->
+🚀 Launch AgroVista Dashboard : agrovistaa.streamlit.app
+
+AgroVista is deployed as a web-based application using Streamlit, allowing users to explore agro-food commodity prices, seven-day predictions and grocery basket comparisons through an interactive interface.
 
 ## 🎓 Project Information
 
