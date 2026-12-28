@@ -1,6 +1,7 @@
-"""Download the initial published database once per server filesystem."""
+"""Bootstrap from the latest verified snapshot, or the published initial database."""
 from pathlib import Path
 import hashlib
+import logging
 import os
 import tempfile
 import threading
@@ -15,6 +16,21 @@ def ensure_database(destination, progress=None, *, url=DATABASE_URL, expected_sh
     with _LOCK:
         if destination.is_file(): return destination
         destination.parent.mkdir(parents=True,exist_ok=True)
+        # The existing app passes a progress callback; Actions does not.
+        # On a cold Streamlit start, fetch the newest ready-to-read database
+        # directly to avoid downloading both the initial and current database.
+        if progress is not None and url==DATABASE_URL and expected_sha256==DATABASE_SHA256:
+            try:
+                from cloud_refresh_ui import settings,published_update
+                from cloud_runtime import QUERY_LOCK
+                from cloud_updates import sync_database
+                if settings().get('enabled',False):
+                    manifest=published_update()
+                    if manifest and manifest.get('protocol')==2:
+                        sync_database(destination,manifest,lock=QUERY_LOCK,progress=progress)
+                        if destination.is_file():return destination
+            except Exception:
+                logging.exception('Latest snapshot unavailable on startup; using verified initial database')
         fd,temporary=tempfile.mkstemp(prefix='agrovista_',suffix='.part',dir=destination.parent)
         try:
             digest=hashlib.sha256(); received=0

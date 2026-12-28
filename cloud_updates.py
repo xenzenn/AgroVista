@@ -1,18 +1,22 @@
-"""GitHub transport for immutable, checksum-verified update bundles."""
+"""GitHub transport for verified complete snapshots and legacy runner restoration."""
 from pathlib import Path
+from contextlib import nullcontext
 import hashlib
 import json
 import os
 import re
 import tempfile
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
 from update_bundle import apply_bundle,current_state
+from cloud_snapshot import bind_assets,install_snapshot
 
 REPOSITORY='xenzenn/AgroVista'
 TAG='data-updates'
 WORKFLOW='refresh-data.yml'
+_SYNC_LOCK=threading.Lock()
 
 def api(path,token='',method='GET',payload=None):
     headers={'Accept':'application/vnd.github+json','User-Agent':'AgroVista-refresh',
@@ -50,6 +54,10 @@ def latest_update(token=''):
         raw=response.read(1024**2+1)
     if len(raw)>1024**2:raise ValueError('Update manifest too large')
     manifest=json.loads(raw)
+    if manifest.get('protocol')==2:
+        if selected['name'] != f"manifest-{manifest.get('update_id','')}.json":
+            raise ValueError('Snapshot manifest ID mismatch')
+        return bind_assets(manifest,assets,_public_asset)
     if not re.fullmatch(r'update-[A-Za-z0-9_-]+\.zip',manifest.get('archive','')):raise ValueError('Invalid update asset name')
     matching=[a for a in assets if a['name']==manifest['archive'] and a['state']=='uploaded']
     if len(matching)!=1:raise ValueError('Update archive is missing or duplicated')
@@ -60,10 +68,29 @@ def latest_update(token=''):
     manifest['download_url']=_public_asset(asset['browser_download_url'])
     return manifest
 
-def sync_database(database,manifest,lock=None,external_dir=None):
+def sync_database(database,manifest,lock=None,external_dir=None,progress=None):
     if manifest is None:return False
+    # Only one download at a time. Other viewers keep their saved database while
+    # the first viewer fetches an update; a fresh install/runner must wait.
+    wait=external_dir is not None or not Path(database).is_file()
+    if not _SYNC_LOCK.acquire(blocking=wait):
+        return False
+    try:
+        if manifest.get('protocol')==2:
+            return install_snapshot(database,manifest,_public_asset,lock,external_dir,progress)
+        if external_dir is None:
+            # Old delta bundles can contain massive historical UPDATE statements.
+            # Only the Actions runner may restore the legacy format.
+            with lock if lock is not None else nullcontext():
+                state=current_state(database) if Path(database).is_file() else None
+                if state and state['update_id']==manifest.get('update_id'):return False
+            raise ValueError('Legacy update format. Run the new GitHub refresh to publish a complete database snapshot.')
+        return _sync_legacy_database(database,manifest,lock,external_dir)
+    finally:
+        _SYNC_LOCK.release()
+
+def _sync_legacy_database(database,manifest,lock=None,external_dir=None):
     # Re-check within lock: multiple users may notice the same update simultaneously.
-    from contextlib import nullcontext
     with lock if lock is not None else nullcontext():
         state=current_state(database)
         if state and state['update_id']==manifest['update_id']:return False

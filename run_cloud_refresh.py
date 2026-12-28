@@ -11,7 +11,8 @@ import joblib
 import sklearn
 from cloud_database import ensure_database
 from cloud_updates import latest_update,sync_database,api,TAG,REPOSITORY
-from update_bundle import initial_cutoff,build_bundle,connect,validate_forecasts
+from update_bundle import initial_cutoff,connect,validate_forecasts
+from cloud_snapshot import publish_snapshot
 from agrovista_horizon_models import validate_contract
 
 ROOT=Path(__file__).resolve().parent
@@ -39,9 +40,9 @@ def validate_models():
 def preflight():
     import pandas as pd
     from refresh_external_data import load_weather_seed
-    print('AgroVista checked refresh v3; commit:',os.environ.get('GITHUB_SHA','local')[:12],flush=True)
+    print('AgroVista snapshot refresh v4; commit:',os.environ.get('GITHUB_SHA','local')[:12],flush=True)
     for name in ('refresh_pricecatcher.py','refresh_external_data.py','refresh_forecasts.py',
-                 'agrovista_horizon_models.py','update_bundle.py','cloud_updates.py','cloud_database.py',
+                 'agrovista_horizon_models.py','update_bundle.py','cloud_updates.py','cloud_database.py','cloud_snapshot.py',
                  'overview_compute.py','overview_precompute.py','pulse_history.py'):
         path=ROOT/name
         if not path.is_file():raise FileNotFoundError(f'Missing deployment file: {name}')
@@ -70,32 +71,36 @@ def run_step(script,*args):
     print('\nStarting '+script,flush=True)
     subprocess.run([sys.executable,str(ROOT/script),*args],cwd=ROOT,check=True)
 
-def publish(archive,manifest_file,token):
-    # Immutable archive first, manifest last; a failed run never advertises half a bundle.
+def make_uploader(token):
+    # Immutable parts first; the manifest is uploaded only after all parts succeed.
     release=api('/releases/tags/'+TAG,token)
     if release is None:
         release=api('/releases',token,method='POST',payload={'tag_name':TAG,'target_commitish':'main',
-            'name':'Dashboard data updates','body':'Cumulative updates over data-initial. Keep the base release.',
+            'name':'Dashboard data updates','body':'Verified dashboard database snapshots. Keep the original data-initial release.',
             'make_latest':'false'})
     import requests
     from urllib.parse import urlencode
     headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json',
              'Content-Type':'application/octet-stream','X-GitHub-Api-Version':'2026-03-10'}
-    for file in (archive,manifest_file):
+    def upload(file):
         url=f'https://uploads.github.com/repos/{REPOSITORY}/releases/{int(release["id"])}/assets?'+urlencode({'name':Path(file).name})
         with Path(file).open('rb') as stream:
             response=requests.post(url,headers=headers,data=stream,timeout=(10,600))
         if response.status_code!=201:
             raise RuntimeError(f'Release upload failed (HTTP {response.status_code}); no complete update advertised.')
+        print(f'Uploaded {Path(file).name} ({Path(file).stat().st_size/1024**2:.1f} MiB)',flush=True)
+    return upload
 
 def main():
     preflight()
     token=os.environ.get('GITHUB_TOKEN','')
     if not token:raise RuntimeError('Missing Actions GITHUB_TOKEN. Run through the supplied workflow.')
     database=ROOT/'data/database/agrovista.duckdb'
-    # The server fetches the existing base. The user does not re-upload it.
-    ensure_database(database)
+    # A complete previous snapshot replaces the initial download. Legacy bundles
+    # are restored on this runner only, using the existing base and ample memory.
     previous=latest_update(token)
+    if not previous or previous.get('protocol')!=2:
+        ensure_database(database)
     if previous:
         print('Restoring last successful update:',previous['update_id'],flush=True)
         sync_database(database,previous,external_dir=ROOT/'data/external/final_rebuild')
@@ -109,17 +114,18 @@ def main():
     with connect(database,True) as con:validate_forecasts(con,today)
     update_id=os.environ.get('GITHUB_RUN_ID','manual')+'-'+os.environ.get('GITHUB_RUN_ATTEMPT','1')
     output=ROOT/'cloud_output';output.mkdir(exist_ok=True)
-    archive=output/f'update-{update_id}.zip'
-    manifest=build_bundle(database,archive,update_id,cutoff,ROOT/'data/external/final_rebuild')
+    upload=make_uploader(token)
+    manifest=publish_snapshot(database,output,update_id,cutoff,
+                              ROOT/'data/external/final_rebuild',upload,expected_today=today)
     manifest['run_url']=f'https://github.com/{REPOSITORY}/actions/runs/'+os.environ.get('GITHUB_RUN_ID','')
     pointer=output/f'manifest-{update_id}.json'
     pointer.write_text(json.dumps(manifest,indent=2),encoding='utf-8')
-    publish(archive,pointer,token)
-    print(f'Published update {update_id}: {archive.stat().st_size/1024**2:.1f} MiB (not the full database).',flush=True)
+    upload(pointer)
+    print(f"Published complete database snapshot {update_id}: {manifest['snapshot_bytes']/1024**2:.1f} MiB in {len(manifest['parts'])} part(s).",flush=True)
     summary=os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
         with open(summary,'a',encoding='utf-8') as out:
-            out.write(f"## Data refresh succeeded\n\nLatest prices: {manifest['source_last']}\n\nForecast: {manifest['forecast_today']}\n\nUpdate transfer: {manifest['archive_bytes']/1024**2:.1f} MiB.\n")
+            out.write(f"## Data refresh succeeded\n\nLatest prices: {manifest['source_last']}\n\nForecast: {manifest['forecast_today']}\n\nDatabase snapshot: {manifest['snapshot_bytes']/1024**2:.1f} MiB.\n")
 
 if __name__=='__main__':
     import argparse
