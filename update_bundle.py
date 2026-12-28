@@ -162,9 +162,18 @@ def apply_bundle(database,archive,expected_sha256,lock=None,external_dir=None):
                     for lookup,key,fields in [('lookup_items','item_code',['item','unit','item_group','item_category']),
                                               ('lookup_premises','premise_code',['premise','address','state','district','premise_type'])]:
                         columns=','.join([key,*fields])
-                        con.execute(f'CREATE TEMP TABLE changed_{key} AS SELECT {key} FROM (SELECT {columns} FROM stage_{lookup} EXCEPT SELECT {columns} FROM {lookup})')
-                        assignments=','.join(f'{c}=i.{c}' for c in fields)
-                        con.execute(f'UPDATE clean_joined_prices c SET {assignments} FROM stage_{lookup} i WHERE c.{key}=i.{key} AND c.{key} IN (SELECT {key} FROM changed_{key})')
+                        changed=con.execute(f'SELECT DISTINCT {key} FROM (SELECT {columns} FROM stage_{lookup} EXCEPT SELECT {columns} FROM {lookup}) WHERE {key} IS NOT NULL').fetchall()
+                        if not changed:
+                            continue
+                        assignments=','.join(f'{ident(c)}=?' for c in fields)
+                        differences=' OR '.join(f'{ident(c)} IS DISTINCT FROM ?' for c in fields)
+                        for (code,) in changed:
+                            values=con.execute(f"SELECT {','.join(map(ident,fields))} FROM stage_{lookup} WHERE {key}=?",[code]).fetchall()
+                            if len(values)!=1:
+                                raise ValueError(f'Non-unique lookup code: {lookup} {code}')
+                            vals=list(values[0])
+                            con.execute(f'UPDATE clean_joined_prices SET {assignments} WHERE {key}=? AND CAST(date AS DATE)<?::DATE AND ({differences})',[*vals,code,cutoff,*vals])
+
                     for table in TABLES:
                         if table not in m['tables']:continue
                         stage=ident('stage_'+table)
